@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "campus-ledger"
+version = "0.1.0"
+description = "大学生命令行记账工具（标准库 + SQLite）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+ledger = "campus_ledger.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["campus_ledger*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
