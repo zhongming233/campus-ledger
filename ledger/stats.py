@@ -3,7 +3,8 @@
 import sqlite3
 from typing import List, Tuple
 
-from .util import fmt_amount, pad
+from .money import fmt_amount
+from .util import pad
 
 
 def monthly_stats(conn: sqlite3.Connection, month: str) -> dict:

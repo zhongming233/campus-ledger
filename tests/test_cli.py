@@ -1,13 +1,13 @@
-from ledger import db, repository as repo
+from ledger import store
 from ledger.cli import main
 
 
 def test_add_via_cli(tmp_path, capsys):
     db_path = tmp_path / "ledger.db"
     assert main(["add", "12.5", "午饭", "-c", "餐饮"], db_path=db_path) == 0
-    conn = db.connect(db_path)
-    db.init_db(conn)
-    txs = repo.list_transactions(conn)
+    conn = store.connect(db_path)
+    store.init_db(conn)
+    txs = store.list_transactions(conn)
     conn.close()
     assert len(txs) == 1
     assert txs[0].category == "餐饮"

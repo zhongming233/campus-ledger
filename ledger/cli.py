@@ -4,12 +4,12 @@ import argparse
 import sys
 from datetime import date
 
-from . import db
 from . import export as export_mod
-from . import repository as repo
 from . import stats as stats_mod
+from . import store
 from .models import TYPE_LABELS
-from .util import display_width, fmt_amount, pad, yuan_to_cents
+from .money import fmt_amount, yuan_to_cents
+from .util import display_width, pad
 
 
 def current_month() -> str:
@@ -17,8 +17,8 @@ def current_month() -> str:
 
 
 def _open(db_path):
-    conn = db.connect(db_path)
-    db.init_db(conn)
+    conn = store.connect(db_path)
+    store.init_db(conn)
     return conn
 
 
@@ -152,7 +152,7 @@ def print_transactions(txs) -> None:
 # ---------- 子命令处理 ----------
 
 def cmd_add(args, conn) -> int:
-    tx = repo.add_transaction(
+    tx = store.add_transaction(
         conn,
         type=args.type,
         amount_cents=yuan_to_cents(args.amount),
@@ -168,7 +168,7 @@ def cmd_add(args, conn) -> int:
 
 def cmd_list(args, conn) -> int:
     print_transactions(
-        repo.list_transactions(
+        store.list_transactions(
             conn, limit=args.limit, month=args.month, category=args.category
         )
     )
@@ -207,13 +207,13 @@ def cmd_edit(args, conn) -> int:
     if not changes:
         print("错误：请至少指定一个要修改的字段", file=sys.stderr)
         return 2
-    tx = repo.update_transaction(conn, args.id, **changes)
+    tx = store.update_transaction(conn, args.id, **changes)
     print("已更新：", _fmt_tx_line(tx))
     return 0
 
 
 def cmd_rm(args, conn) -> int:
-    repo.delete_transaction(conn, args.id)
+    store.delete_transaction(conn, args.id)
     print(f"已删除记录 {args.id}")
     return 0
 
@@ -221,13 +221,13 @@ def cmd_rm(args, conn) -> int:
 def cmd_accounts(args, conn) -> int:
     action = args.account_action or "list"
     if action == "list":
-        for a in repo.list_accounts(conn):
+        for a in store.list_accounts(conn):
             print(f"[{a.id}] {a.name}")
     elif action == "add":
-        a = repo.add_account(conn, args.name)
+        a = store.add_account(conn, args.name)
         print(f"已添加账户：{a.name}")
     elif action == "rm":
-        repo.delete_account(conn, args.name)
+        store.delete_account(conn, args.name)
         print(f"已删除账户：{args.name}")
     return 0
 
@@ -235,13 +235,13 @@ def cmd_accounts(args, conn) -> int:
 def cmd_categories(args, conn) -> int:
     action = args.category_action or "list"
     if action == "list":
-        for c in repo.list_categories(conn):
+        for c in store.list_categories(conn):
             print(f"[{c.id}] {TYPE_LABELS.get(c.kind, c.kind)} {c.name}")
     elif action == "add":
-        c = repo.add_category(conn, args.name, args.kind)
+        c = store.add_category(conn, args.name, args.kind)
         print(f"已添加分类：{TYPE_LABELS.get(c.kind, c.kind)} {c.name}")
     elif action == "rm":
-        repo.delete_category(conn, args.name, kind=args.kind)
+        store.delete_category(conn, args.name, kind=args.kind)
         print(f"已删除分类：{args.name}")
     return 0
 
@@ -294,7 +294,7 @@ def _interactive_add(conn) -> None:
     date_str = input(f"日期（默认 {date.today().isoformat()}）：").strip() \
         or date.today().isoformat()
 
-    tx = repo.add_transaction(
+    tx = store.add_transaction(
         conn, type=tx_type, amount_cents=amount_cents, category=category,
         description=description, account=account, to_account=to_account, date=date_str,
     )
@@ -304,7 +304,7 @@ def _interactive_add(conn) -> None:
 def _interactive_list(conn) -> None:
     s = input("显示最近多少条（默认 10）：").strip()
     limit = int(s) if s else 10
-    print_transactions(repo.list_transactions(conn, limit=limit))
+    print_transactions(store.list_transactions(conn, limit=limit))
 
 
 def _interactive_stats(conn) -> None:
@@ -322,15 +322,15 @@ def _interactive_accounts(conn) -> None:
     print("1) 列出  2) 添加  3) 删除")
     c = input("选择：").strip()
     if c == "1":
-        for a in repo.list_accounts(conn):
+        for a in store.list_accounts(conn):
             print(f"[{a.id}] {a.name}")
     elif c == "2":
         name = input("账户名：").strip()
-        repo.add_account(conn, name)
+        store.add_account(conn, name)
         print(f"已添加账户：{name}")
     elif c == "3":
         name = input("账户名：").strip()
-        repo.delete_account(conn, name)
+        store.delete_account(conn, name)
         print(f"已删除账户：{name}")
     else:
         print("无效选项")
@@ -340,16 +340,16 @@ def _interactive_categories(conn) -> None:
     print("1) 列出  2) 添加  3) 删除")
     c = input("选择：").strip()
     if c == "1":
-        for cat in repo.list_categories(conn):
+        for cat in store.list_categories(conn):
             print(f"[{cat.id}] {TYPE_LABELS.get(cat.kind, cat.kind)} {cat.name}")
     elif c == "2":
         name = input("分类名：").strip()
         kind = input("类型（expense/income）：").strip()
-        cat = repo.add_category(conn, name, kind)
+        cat = store.add_category(conn, name, kind)
         print(f"已添加分类：{TYPE_LABELS.get(cat.kind, cat.kind)} {cat.name}")
     elif c == "3":
         name = input("分类名：").strip()
-        repo.delete_category(conn, name)
+        store.delete_category(conn, name)
         print(f"已删除分类：{name}")
     else:
         print("无效选项")
@@ -357,7 +357,7 @@ def _interactive_categories(conn) -> None:
 
 def _interactive_edit(conn) -> None:
     tid = int(input("记录 ID：").strip())
-    print("当前记录：", _fmt_tx_line(repo.get_transaction(conn, tid)))
+    print("当前记录：", _fmt_tx_line(store.get_transaction(conn, tid)))
 
     m = {"支出": "expense", "收入": "income", "转账": "transfer"}
     changes = {}
@@ -388,13 +388,13 @@ def _interactive_edit(conn) -> None:
     if not changes:
         print("未修改任何字段")
         return
-    updated = repo.update_transaction(conn, tid, **changes)
+    updated = store.update_transaction(conn, tid, **changes)
     print("已更新：", _fmt_tx_line(updated))
 
 
 def _interactive_delete(conn) -> None:
     tid = int(input("记录 ID：").strip())
-    repo.delete_transaction(conn, tid)
+    store.delete_transaction(conn, tid)
     print(f"已删除记录 {tid}")
 
 
