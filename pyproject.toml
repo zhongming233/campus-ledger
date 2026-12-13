@@ -14,10 +14,10 @@ dependencies = []
 dev = ["pytest"]
 
 [project.scripts]
-ledger = "campus_ledger.cli:main"
+ledger = "ledger.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["campus_ledger*"]
+include = ["ledger*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

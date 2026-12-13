@@ -1,6 +1,6 @@
 import pytest
 
-from campus_ledger import repository as repo
+from ledger import repository as repo
 
 
 def test_add_and_list_transaction(conn):

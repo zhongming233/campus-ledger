@@ -1,9 +1,12 @@
 """SQLite 连接、建表与预设数据初始化。"""
 
+import os
 import sqlite3
 from pathlib import Path
 
-DEFAULT_DB_PATH = Path.home() / ".campus-ledger" / "ledger.db"
+DEFAULT_DB_PATH = Path("ledger.db")
+ENV_DB_PATH = "LEDGER_DB"
+OLD_DB_PATH = Path.home() / ".campus-ledger" / "ledger.db"
 
 PRESET_ACCOUNTS = ["现金"]
 PRESET_EXPENSE_CATEGORIES = ["餐饮", "交通", "购物", "学习", "娱乐", "日用", "其他"]
@@ -42,12 +45,21 @@ CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
 """
 
 
+def resolve_path(cli_path=None) -> Path:
+    """按 --db > 环境变量 LEDGER_DB > ./ledger.db 的优先级确定数据库位置。"""
+    if cli_path:
+        return Path(cli_path)
+    env = os.environ.get(ENV_DB_PATH)
+    if env:
+        return Path(env)
+    return DEFAULT_DB_PATH
+
+
 def connect(path=None) -> sqlite3.Connection:
     """打开（必要时创建）数据库连接，开启外键约束。"""
-    if path is None:
-        path = DEFAULT_DB_PATH
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = resolve_path(path) if path is None else Path(path)
+    if path.parent != Path("."):
+        path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

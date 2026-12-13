@@ -1,4 +1,4 @@
-from campus_ledger import db, repository as repo
+from ledger import db, repository as repo
 
 
 def test_init_seeds_presets(conn):

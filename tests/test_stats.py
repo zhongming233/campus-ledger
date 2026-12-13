@@ -1,4 +1,4 @@
-from campus_ledger import repository as repo, stats
+from ledger import repository as repo, stats
 
 
 def test_monthly_stats(conn):

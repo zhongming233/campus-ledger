@@ -1,6 +1,6 @@
 import pytest
 
-from campus_ledger.util import cents_to_yuan, fmt_amount, yuan_to_cents
+from ledger.util import cents_to_yuan, fmt_amount, yuan_to_cents
 
 
 def test_yuan_to_cents():

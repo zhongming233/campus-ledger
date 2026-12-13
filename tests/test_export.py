@@ -1,4 +1,4 @@
-from campus_ledger import export as export_mod, repository as repo
+from ledger import export as export_mod, repository as repo
 
 
 def test_export_csv(tmp_path, conn):

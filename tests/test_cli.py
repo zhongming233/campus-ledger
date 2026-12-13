@@ -1,5 +1,5 @@
-from campus_ledger import db, repository as repo
-from campus_ledger.cli import main
+from ledger import db, repository as repo
+from ledger.cli import main
 
 
 def test_add_via_cli(tmp_path, capsys):
@@ -25,7 +25,7 @@ def test_list_via_cli(tmp_path, capsys):
 def test_invalid_amount_via_cli(tmp_path, capsys):
     db_path = tmp_path / "ledger.db"
     rc = main(["add", "abc", "x", "-c", "餐饮"], db_path=db_path)
-    assert rc == 1
+    assert rc == 2
     assert "错误" in capsys.readouterr().err
 
 

@@ -1,6 +1,6 @@
 import pytest
 
-from campus_ledger import db
+from ledger import db
 
 
 @pytest.fixture

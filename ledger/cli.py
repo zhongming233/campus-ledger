@@ -28,32 +28,39 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ledger", description="大学生命令行记账工具（无参数进入交互式菜单）"
     )
+    parser.add_argument(
+        "--db",
+        dest="db",
+        default=None,
+        help="数据库文件路径。默认 ./ledger.db，也可用环境变量 LEDGER_DB 指定",
+    )
     sub = parser.add_subparsers(dest="command")
 
     p_add = sub.add_parser("add", help="记一笔")
     p_add.add_argument("amount", help="金额（元）")
-    p_add.add_argument("description", nargs="?", default=None, help="说明（可省略）")
+    p_add.add_argument("description", help="说明")
     p_add.add_argument("-t", "--type", choices=["expense", "income", "transfer"],
                        default="expense", help="类型，默认 expense（支出）")
     p_add.add_argument("-c", "--category", default=None, help="分类名称（收入/支出时必填）")
     p_add.add_argument("-a", "--account", default=None, help="账户，默认「现金」")
     p_add.add_argument("--to-account", dest="to_account", default=None,
                        help="转入账户（转账时必填）")
-    p_add.add_argument("--date", default=date.today().isoformat(),
+    p_add.add_argument("-d", "--date", default=date.today().isoformat(),
                        help="日期 YYYY-MM-DD，默认今天")
 
     p_list = sub.add_parser("list", help="列出最近记录")
-    p_list.add_argument("--limit", type=int, default=10, help="显示条数，默认 10")
+    p_list.add_argument("-n", "--limit", type=int, default=10, help="显示条数，默认 10")
     p_list.add_argument("--month", default=None, help="按月份筛选 YYYY-MM")
     p_list.add_argument("--category", default=None, help="按分类筛选")
 
     p_stats = sub.add_parser("stats", help="按月按分类统计")
-    p_stats.add_argument("--month", default=None, help="YYYY-MM，默认当月")
+    p_stats.add_argument("-m", "--month", default=None, help="YYYY-MM，默认当月")
 
     p_export = sub.add_parser("export", help="导出 CSV 明细")
-    p_export.add_argument("--month", default=None, help="按月份筛选 YYYY-MM")
+    p_export.add_argument("-m", "--month", default=None, help="按月份筛选 YYYY-MM")
     p_export.add_argument("--category", default=None, help="按分类筛选")
-    p_export.add_argument("--out", default=None, help="输出文件，默认 ledger_export.csv")
+    p_export.add_argument("file", nargs="?", default=None, help="输出文件路径")
+    p_export.add_argument("--out", default=None, help="输出文件（等价写法）")
 
     p_edit = sub.add_parser("edit", help="修改记录")
     p_edit.add_argument("id", type=int)
@@ -175,7 +182,7 @@ def cmd_stats(args, conn) -> int:
 
 
 def cmd_export(args, conn) -> int:
-    out = args.out or "ledger_export.csv"
+    out = args.file or args.out or "ledger_export.csv"
     n = export_mod.export_csv(conn, out, month=args.month, category=args.category)
     print(f"已导出 {n} 条记录到 {out}")
     return 0
@@ -199,7 +206,7 @@ def cmd_edit(args, conn) -> int:
         changes["date"] = args.date
     if not changes:
         print("错误：请至少指定一个要修改的字段", file=sys.stderr)
-        return 1
+        return 2
     tx = repo.update_transaction(conn, args.id, **changes)
     print("已更新：", _fmt_tx_line(tx))
     return 0
@@ -436,7 +443,7 @@ def main(argv=None, db_path=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    conn = _open(db_path)
+    conn = _open(db_path or args.db)
     try:
         if args.command is None:
             return interactive(conn)
@@ -444,6 +451,6 @@ def main(argv=None, db_path=None) -> int:
             return dispatch(args, conn)
         except ValueError as e:
             print(f"错误：{e}", file=sys.stderr)
-            return 1
+            return 2
     finally:
         conn.close()
