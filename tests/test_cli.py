@@ -54,6 +54,30 @@ def test_list_via_cli(tmp_path, capsys):
     assert "餐饮" in out
 
 
+def test_list_order_new_to_old(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    main(["add", "10", "第一天", "-c", "餐饮", "-d", "2026-12-01"], db_path=db_path)
+    main(["add", "15", "第二天", "-c", "交通", "-d", "2026-12-02"], db_path=db_path)
+    main(["add", "20", "第三天", "-c", "购物", "-d", "2026-12-03"], db_path=db_path)
+    capsys.readouterr()  # 丢弃 add 的输出
+    assert main(["list"], db_path=db_path) == 0
+    out = capsys.readouterr().out
+    assert out.index("第三天") < out.index("第二天") < out.index("第一天")
+
+
+def test_list_empty_message(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    assert main(["list"], db_path=db_path) == 0
+    assert "还没有记录" in capsys.readouterr().out
+
+
+def test_list_invalid_limit(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    rc = main(["list", "-n", "0"], db_path=db_path)
+    assert rc == 2
+    assert "正整数" in capsys.readouterr().err
+
+
 def test_invalid_amount_via_cli(tmp_path, capsys):
     db_path = tmp_path / "ledger.db"
     rc = main(["add", "abc", "x", "-c", "餐饮"], db_path=db_path)

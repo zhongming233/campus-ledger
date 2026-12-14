@@ -144,21 +144,21 @@ def _print_table(header, rows):
 
 def print_transactions(txs) -> None:
     if not txs:
-        print("暂无记录")
+        print("还没有记录。")
         return
-    header = ["ID", "日期", "类型", "金额", "分类", "说明", "账户"]
-    rows = [
-        [
+    header = ["编号", "日期", "分类", "金额(元)", "说明"]
+    rows = []
+    for t in txs:
+        category = t.category or ""
+        if t.type == "transfer":
+            category = f"转账（{t.account}→{t.to_account}）"
+        rows.append([
             str(t.id),
             t.date,
-            TYPE_LABELS.get(t.type, t.type),
-            fmt_amount(t.amount_cents),
-            t.category or "",
+            category,
+            cents_to_yuan(t.amount_cents),
             t.description or "",
-            _account_display(t),
-        ]
-        for t in txs
-    ]
+        ])
     _print_table(header, rows)
 
 
@@ -183,6 +183,8 @@ def cmd_add(args, conn) -> int:
 
 
 def cmd_list(args, conn) -> int:
+    if args.limit <= 0:
+        raise ValueError("条数必须是正整数")
     print_transactions(
         store.list_transactions(
             conn, limit=args.limit, month=args.month, category=args.category
