@@ -8,7 +8,7 @@ from . import export as export_mod
 from . import stats as stats_mod
 from . import store
 from .models import TYPE_LABELS
-from .money import fmt_amount, yuan_to_cents
+from .money import cents_to_yuan, fmt_amount, yuan_to_cents
 from .util import display_width, pad
 
 
@@ -38,10 +38,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_add = sub.add_parser("add", help="记一笔")
     p_add.add_argument("amount", help="金额（元）")
-    p_add.add_argument("description", help="说明")
+    p_add.add_argument("description", nargs="?", default="", help="说明")
     p_add.add_argument("-t", "--type", choices=["expense", "income", "transfer"],
                        default="expense", help="类型，默认 expense（支出）")
-    p_add.add_argument("-c", "--category", default=None, help="分类名称（收入/支出时必填）")
+    p_add.add_argument("-c", "--category", default=None, help="分类名称，默认「其他」")
     p_add.add_argument("-a", "--account", default=None, help="账户，默认「现金」")
     p_add.add_argument("--to-account", dest="to_account", default=None,
                        help="转入账户（转账时必填）")
@@ -112,6 +112,19 @@ def _fmt_tx_line(tx) -> str:
     )
 
 
+def _fmt_add_result(tx) -> str:
+    """add 成功输出，符合 spec：已记录 #<编号>：<日期> <分类> <金额> 元 <说明>。"""
+    amount = f"{cents_to_yuan(tx.amount_cents)} 元"
+    if tx.type == "transfer":
+        kind = f"转账（{tx.account}→{tx.to_account}）"
+    elif tx.type == "income":
+        kind = f"收入 {tx.category or ''}"
+    else:
+        kind = tx.category or ""
+    fields = [tx.date, kind, amount, tx.description or ""]
+    return f"已记录 #{tx.id}：" + " ".join(f for f in fields if f)
+
+
 def _print_table(header, rows):
     widths = []
     for i, h in enumerate(header):
@@ -131,42 +144,47 @@ def _print_table(header, rows):
 
 def print_transactions(txs) -> None:
     if not txs:
-        print("暂无记录")
+        print("还没有记录。")
         return
-    header = ["ID", "日期", "类型", "金额", "分类", "说明", "账户"]
-    rows = [
-        [
+    header = ["编号", "日期", "分类", "金额(元)", "说明"]
+    rows = []
+    for t in txs:
+        category = t.category or ""
+        if t.type == "transfer":
+            category = f"转账（{t.account}→{t.to_account}）"
+        rows.append([
             str(t.id),
             t.date,
-            TYPE_LABELS.get(t.type, t.type),
-            fmt_amount(t.amount_cents),
-            t.category or "",
+            category,
+            cents_to_yuan(t.amount_cents),
             t.description or "",
-            _account_display(t),
-        ]
-        for t in txs
-    ]
+        ])
     _print_table(header, rows)
 
 
 # ---------- 子命令处理 ----------
 
 def cmd_add(args, conn) -> int:
+    if not args.description.strip():
+        raise ValueError("说明不能为空")
+    category = None if args.type == "transfer" else (args.category or "其他")
     tx = store.add_transaction(
         conn,
         type=args.type,
         amount_cents=yuan_to_cents(args.amount),
-        category=args.category,
+        category=category,
         description=args.description,
         account=args.account,
         to_account=args.to_account,
         date=args.date,
     )
-    print("已记一笔：", _fmt_tx_line(tx))
+    print(_fmt_add_result(tx))
     return 0
 
 
 def cmd_list(args, conn) -> int:
+    if args.limit <= 0:
+        raise ValueError("条数必须是正整数")
     print_transactions(
         store.list_transactions(
             conn, limit=args.limit, month=args.month, category=args.category
