@@ -14,6 +14,8 @@ python -m venv .venv
 # macOS / Linux 把 Scripts 换成 bin，例如 ./.venv/bin/python
 ```
 
+> 如果 `python -m venv .venv` 没反应或被识别成 Microsoft Store 的占位程序，改用 `py -3 -m venv .venv`（或用本机 Python 的完整路径）。
+
 下文示例里的 `python` 一律指虚拟环境里的 Python（Windows 为 `./.venv/Scripts/python`，macOS / Linux 为 `./.venv/bin/python`）。
 
 也可以执行 `./.venv/Scripts/python -m pip install -e .` 安装本包，之后可直接用 `ledger` 命令代替 `python -m ledger`。
