@@ -87,6 +87,47 @@ def test_invalid_amount_via_cli(tmp_path, capsys):
 
 def test_stats_via_cli(tmp_path, capsys):
     db_path = tmp_path / "ledger.db"
-    main(["add", "12.5", "午饭", "-c", "餐饮"], db_path=db_path)
-    assert main(["stats", "--month", "2026-12"], db_path=db_path) == 0
-    assert "支出" in capsys.readouterr().out
+    main(["add", "12.5", "午饭", "-c", "餐饮", "-d", "2026-12-09"], db_path=db_path)
+    main(["add", "3", "地铁", "-c", "交通", "-d", "2026-12-08"], db_path=db_path)
+    capsys.readouterr()
+    assert main(["stats", "-m", "2026-12"], db_path=db_path) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines() == [
+        "2026-12 共 2 笔，合计 15.50 元",
+        "餐饮 12.50 元",
+        "交通 3.00 元",
+    ]
+
+
+def test_stats_sorted_by_amount_then_category(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    main(["add", "5", "a", "-c", "购物", "-d", "2026-12-01"], db_path=db_path)
+    main(["add", "5", "b", "-c", "交通", "-d", "2026-12-02"], db_path=db_path)
+    main(["add", "8", "c", "-c", "餐饮", "-d", "2026-12-03"], db_path=db_path)
+    capsys.readouterr()
+    assert main(["stats", "-m", "2026-12"], db_path=db_path) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "2026-12 共 3 笔，合计 18.00 元"
+    assert lines[1:] == ["餐饮 8.00 元", "交通 5.00 元", "购物 5.00 元"]
+
+
+def test_stats_empty_month(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    assert main(["stats", "-m", "2026-11"], db_path=db_path) == 0
+    assert capsys.readouterr().out.strip() == "2026-11 没有记录。"
+
+
+def test_stats_rejects_invalid_month(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    rc = main(["stats", "-m", "2026-13"], db_path=db_path)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert err.startswith("错误：")
+    assert "月份" in err
+
+
+def test_stats_rejects_malformed_month(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    rc = main(["stats", "-m", "2026/12"], db_path=db_path)
+    assert rc == 2
+    assert "月份" in capsys.readouterr().err

@@ -1,6 +1,52 @@
 from ledger import store, stats
 
 
+def test_sum_by_month():
+    rows = [
+        ("2026-12", 1250),
+        ("2026-12", 300),
+        ("2026-11", 2000),
+    ]
+    assert stats.sum_by_month(rows) == {"2026-12": 1550, "2026-11": 2000}
+
+
+def test_sum_by_month_empty():
+    assert stats.sum_by_month([]) == {}
+
+
+def test_sum_by_category():
+    rows = [
+        ("餐饮", 1250),
+        ("交通", 300),
+        ("餐饮", 500),
+    ]
+    assert stats.sum_by_category(rows) == {"餐饮": 1750, "交通": 300}
+
+
+def test_sum_by_category_sorted():
+    rows = [
+        ("交通", 300),
+        ("餐饮", 1250),
+        ("购物", 800),
+    ]
+    # 金额从大到小：餐饮 1250 > 购物 800 > 交通 300
+    assert list(stats.sum_by_category(rows)) == ["餐饮", "购物", "交通"]
+
+
+def test_sum_by_category_tie_break():
+    rows = [
+        ("购物", 300),
+        ("交通", 300),
+        ("餐饮", 300),
+    ]
+    # 金额相同时按分类名排序：交通 < 购物 < 餐饮
+    assert list(stats.sum_by_category(rows)) == ["交通", "购物", "餐饮"]
+
+
+def test_sum_by_category_empty():
+    assert stats.sum_by_category([]) == {}
+
+
 def test_monthly_stats(conn):
     store.add_transaction(conn, type="expense", amount_cents=1250, category="餐饮", date="2026-12-09")
     store.add_transaction(conn, type="expense", amount_cents=300, category="交通", date="2026-12-08")
