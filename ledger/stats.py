@@ -19,6 +19,20 @@ def sum_by_month(rows) -> dict:
     return totals
 
 
+def sum_by_category(rows) -> dict:
+    """按分类汇总金额（分）。
+
+    rows：可迭代的 (分类名, 金额分) 二元组。
+    返回 {分类: 合计分}；空输入返回空字典。纯函数，不碰数据库。
+    排序：金额从大到小，金额相同时按分类名升序。
+    """
+    totals: dict = {}
+    for name, cents in rows:
+        totals[name] = totals.get(name, 0) + cents
+    ordered = dict(sorted(totals.items(), key=lambda item: (-item[1], item[0])))
+    return ordered
+
+
 def monthly_stats(conn: sqlite3.Connection, month: str) -> dict:
     """返回指定月份的支出/收入按分类汇总（转账不计入）。"""
     def _query(type: str) -> List[Tuple[str, int]]:
