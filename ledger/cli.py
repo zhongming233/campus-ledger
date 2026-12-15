@@ -1,6 +1,7 @@
 """命令行入口：argparse 子命令 + 交互式菜单。"""
 
 import argparse
+import re
 import sys
 from datetime import date
 
@@ -193,9 +194,31 @@ def cmd_list(args, conn) -> int:
     return 0
 
 
+def _check_month(month: str) -> None:
+    """校验月份是否为有效的 YYYY-MM，否则抛 ValueError。"""
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month or ""):
+        raise ValueError(f"月份格式应为 YYYY-MM：{month!r}")
+    if month < "0001-01":
+        raise ValueError(f"月份不存在：{month}")
+
+
 def cmd_stats(args, conn) -> int:
     month = args.month or current_month()
-    print(stats_mod.format_stats(stats_mod.monthly_stats(conn, month)))
+    _check_month(month)
+    txs = [
+        tx for tx in store.list_transactions(conn, limit=None, month=month)
+        if tx.type != "transfer"
+    ]
+    if not txs:
+        print(f"{month} 没有记录。")
+        return 0
+    rows = [(tx.category or "", tx.amount_cents) for tx in txs]
+    by_category = stats_mod.sum_by_category(rows)
+    total = sum(tx.amount_cents for tx in txs)
+    lines = [f"{month} 共 {len(txs)} 笔，合计 {cents_to_yuan(total)} 元"]
+    for name, cents in by_category.items():
+        lines.append(f"{name} {cents_to_yuan(cents)} 元")
+    print("\n".join(lines))
     return 0
 
 
