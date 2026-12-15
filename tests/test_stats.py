@@ -1,6 +1,19 @@
 from ledger import store, stats
 
 
+def test_sum_by_month():
+    rows = [
+        ("2026-12", 1250),
+        ("2026-12", 300),
+        ("2026-11", 2000),
+    ]
+    assert stats.sum_by_month(rows) == {"2026-12": 1550, "2026-11": 2000}
+
+
+def test_sum_by_month_empty():
+    assert stats.sum_by_month([]) == {}
+
+
 def test_monthly_stats(conn):
     store.add_transaction(conn, type="expense", amount_cents=1250, category="餐饮", date="2026-12-09")
     store.add_transaction(conn, type="expense", amount_cents=300, category="交通", date="2026-12-08")

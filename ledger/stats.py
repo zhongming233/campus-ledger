@@ -7,6 +7,18 @@ from .money import fmt_amount
 from .util import pad
 
 
+def sum_by_month(rows) -> dict:
+    """按月份汇总金额（分）。
+
+    rows：可迭代的 (月份 'YYYY-MM', 金额分) 二元组。
+    返回 {月份: 合计分}；空输入返回空字典。纯函数，不碰数据库。
+    """
+    totals: dict = {}
+    for month, cents in rows:
+        totals[month] = totals.get(month, 0) + cents
+    return totals
+
+
 def monthly_stats(conn: sqlite3.Connection, month: str) -> dict:
     """返回指定月份的支出/收入按分类汇总（转账不计入）。"""
     def _query(type: str) -> List[Tuple[str, int]]:
