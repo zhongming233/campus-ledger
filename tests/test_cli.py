@@ -131,3 +131,43 @@ def test_stats_rejects_malformed_month(tmp_path, capsys):
     rc = main(["stats", "-m", "2026/12"], db_path=db_path)
     assert rc == 2
     assert "月份" in capsys.readouterr().err
+
+
+def test_export_via_cli_output(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    main(["add", "12.5", "午饭", "-c", "餐饮", "-d", "2026-12-09"], db_path=db_path)
+    capsys.readouterr()  # 丢弃 add 的输出
+    out_file = tmp_path / "out.csv"
+    assert main(["export", str(out_file)], db_path=db_path) == 0
+    out = capsys.readouterr().out
+    assert out.strip() == f"已导出 1 条记录到 {out_file}"
+
+
+def test_export_cli_month_filter(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    main(["add", "12.5", "十二月", "-c", "餐饮", "-d", "2026-12-09"], db_path=db_path)
+    main(["add", "3", "十一月", "-c", "交通", "-d", "2026-11-09"], db_path=db_path)
+    capsys.readouterr()
+    out_file = tmp_path / "out.csv"
+    assert main(["export", str(out_file), "-m", "2026-12"], db_path=db_path) == 0
+    content = out_file.read_text(encoding="utf-8-sig")
+    assert "十二月" in content
+    assert "十一月" not in content
+
+
+def test_export_rejects_invalid_month(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    out_file = tmp_path / "out.csv"
+    rc = main(["export", str(out_file), "-m", "2026-13"], db_path=db_path)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert err.startswith("错误：")
+    assert "月份" in err
+
+
+def test_export_rejects_malformed_month(tmp_path, capsys):
+    db_path = tmp_path / "ledger.db"
+    out_file = tmp_path / "out.csv"
+    rc = main(["export", str(out_file), "-m", "2026/12"], db_path=db_path)
+    assert rc == 2
+    assert "月份" in capsys.readouterr().err

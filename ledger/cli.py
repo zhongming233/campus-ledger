@@ -224,6 +224,8 @@ def cmd_stats(args, conn) -> int:
 
 def cmd_export(args, conn) -> int:
     out = args.file or args.out or "ledger_export.csv"
+    if args.month is not None:
+        _check_month(args.month)
     n = export_mod.export_csv(conn, out, month=args.month, category=args.category)
     print(f"已导出 {n} 条记录到 {out}")
     return 0
