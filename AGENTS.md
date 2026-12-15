@@ -15,8 +15,8 @@
 - `ledger/store.py`：所有数据库读写
 - `ledger/money.py`：金额在"元"的文本和"分"的整数之间转换
 - `ledger/stats.py`：统计计算，纯函数，不碰数据库
-- `ledger/exporter.py`：导出 CSV
-- `ledger/errors.py`：`LedgerError`，所有"用户输入有误"都抛它
+- `ledger/export.py`：导出 CSV
+- 错误处理：没有单独的 errors 模块，用户输入有误统一抛 `ValueError`，由 `cli.main()` 捕获后转成「错误：…」+ 退出码 2
 - `tests/`：测试文件与被测模块同名，如 `tests/test_store.py`
 - `docs/spec.md` 需求，`docs/plan.md` 计划，`docs/HANDOFF.md` 当前进度
 
